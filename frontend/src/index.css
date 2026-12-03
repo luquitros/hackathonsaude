@@ -27,8 +27,16 @@ body:has(.presentation-dashboard) #main-content { max-width: 1600px; }
 .leaflet-popup-content-wrapper { border-radius: 12px; }
 .leaflet-control-attribution { font-size: 10px; }
 .heatmap-halo { filter: blur(7px); }
+/* Transições de entrada: curtas e sem preenchimento final, para não deixar transform aplicado depois. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+.page-enter { animation: rise-in 260ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+.reveal { animation: rise-in 320ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; animation-delay: calc(var(--reveal-step, 0) * 60ms); }
+/* No mapa, só opacidade: deslocar o contêiner pode desalinhar o Leaflet enquanto ele centraliza. */
+.reveal-fade { animation: fade-in 400ms ease-out backwards; animation-delay: calc(var(--reveal-step, 0) * 60ms); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .page-enter, .reveal, .reveal-fade { animation: none !important; }
 }
 
 .leaflet-container {
