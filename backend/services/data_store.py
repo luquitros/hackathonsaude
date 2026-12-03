@@ -31,6 +31,12 @@ class DataStore:
     def has_data(self) -> bool:
         with self._lock:
             return self._data is not None
+
+    def contains(self, column: str, value) -> bool:
+        """Check whether a column holds a value without copying the whole base."""
+        with self._lock:
+            return (self._data is not None and column in self._data.columns
+                    and bool(self._data[column].eq(value).any()))
             
     def filter_data(
         self,

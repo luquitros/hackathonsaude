@@ -98,6 +98,8 @@ O frontend usa `/api` por padrão, encaminhado pelo Vite para `http://127.0.0.1:
 
 Em hospedagem estática, configure um proxy reverso para `/api` e fallback das rotas para `index.html`, ou defina a URL pública da API no build. Configure `CORS_ORIGINS` no backend com as origens permitidas separadas por vírgulas. A configuração padrão permite as duas origens locais de desenvolvimento.
 
+Publicação atual (Vercel + Render): `frontend/vercel.json` encaminha `/api` para o backend no Render e as demais rotas para `index.html`, o que permite recarregar `/dashboard`. Como a base fica em memória, o backend carrega a demonstração sintética ao iniciar, para o painel não abrir vazio depois de o serviço "acordar"; defina `CARREGAR_DEMONSTRACAO=0` para desativar. No Render, use um único processo (`uvicorn main:app --host 0.0.0.0 --port $PORT`, sem `--workers`), pois cada processo teria sua própria cópia da base. Antes de uma apresentação, abra o site alguns minutos antes: no plano gratuito, a primeira resposta pode levar perto de 1 minuto.
+
 | Método | Rota | Função |
 |---|---|---|
 | POST | `/upload` | Importa Excel; formulário `file` e flag `demonstracao` opcional |
