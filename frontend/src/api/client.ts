@@ -20,10 +20,11 @@ api.interceptors.response.use(
   }
 );
 
-export const uploadExcel = async (file: File, demonstracao = false): Promise<UploadResponse> => {
+export const uploadExcel = async (file: File, demonstracao = false, codigo = ''): Promise<UploadResponse> => {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('demonstracao', String(demonstracao));
+  if (codigo) formData.append('codigo', codigo);
   const response = await api.post('/upload', formData);
   return response.data;
 };
@@ -33,7 +34,7 @@ export const getExample = async (): Promise<File> => {
   return new File([response.data], 'demonstracao-sintetica.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 };
 
-export const getDatasetStatus = async (): Promise<{ has_data: boolean; filename?: string; demonstracao?: boolean; warnings?: string[] }> => {
+export const getDatasetStatus = async (): Promise<{ has_data: boolean; upload_protegido?: boolean; filename?: string; demonstracao?: boolean; warnings?: string[] }> => {
   const response = await api.get('/status');
   return response.data;
 };

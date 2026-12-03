@@ -15,7 +15,7 @@ interface FiltersProps {
   aggregated: boolean;
 }
 
-const EMPTY_FILTERS: FiltersType = {
+export const EMPTY_FILTERS: FiltersType = {
   estado: '', municipio: '', bairro: '', unidade: '',
   bimestre: '', forma_predominante: '',
   tem_menor_15: '', tem_grau_2: '',

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Filters } from './Filters';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { EMPTY_FILTERS, Filters } from './Filters';
 import { SummaryCards } from './SummaryCards';
 import { TimeSeriesChart } from './TimeSeriesChart';
 import { BarChartByState } from './BarChartByState';
@@ -11,22 +11,19 @@ import { UnitPriorities } from './UnitPriorities';
 import { getResumo, getMapaData, getCasos, getAlertas, getDatasetStatus } from '../api/client';
 import { Filters as FiltersType, ResumoAnalytics, MapaPoint, CasoHanseniase, AlertaEpidemiologico, UnidadeOption } from '../types';
 import { AlertCircle, Monitor, SlidersHorizontal, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export const Dashboard: React.FC = () => {
-  const [filters, setFilters] = useState<FiltersType>({
-    estado: '',
-    municipio: '',
-    bairro: '',
-    unidade: '',
-    bimestre: '',
-    forma_predominante: '',
-    tem_menor_15: '',
-    tem_grau_2: '',
-    classificacao: '',
-    data_inicio: '',
-    data_fim: '',
-  });
+  // O recorte fica na URL (ex.: /dashboard?estado=MA&municipio=Imperatriz): pode ser compartilhado,
+  // sobrevive ao recarregar a página e os botões voltar/avançar do navegador percorrem os filtros.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => filtersFromParams(searchParams), [searchParams]);
+  const setFilters = useCallback((update: FiltersType | ((previous: FiltersType) => FiltersType)) => {
+    setSearchParams(current => {
+      const next = typeof update === 'function' ? update(filtersFromParams(current)) : update;
+      return Object.entries(next).filter(([, value]) => value) as [string, string][];
+    });
+  }, [setSearchParams]);
 
   const [resumo, setResumo] = useState<ResumoAnalytics | null>(null);
   const [mapaData, setMapaData] = useState<MapaPoint[]>([]);
@@ -152,7 +149,7 @@ export const Dashboard: React.FC = () => {
         <div><p className="eyebrow mb-2">Vigilância territorial inteligente</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Do dado à leitura do território</h1><p className="mt-2 text-sm text-slate-500">Localize concentrações, acompanhe períodos e explore os sinais do recorte.</p></div>
         <div className="flex flex-wrap gap-2"><button className="button-secondary" aria-pressed={presenting} onClick={() => { setPresenting(!presenting); setShowFilters(presenting); }}><Monitor size={16} />{presenting ? 'Sair da apresentação' : 'Modo apresentação'}</button><Link to="/" className="button-secondary">Importar nova base</Link></div>
       </div>
-      <div className="flex flex-wrap items-center gap-2"><button className="button-secondary" aria-expanded={showFilters} aria-controls="dashboard-filters" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal size={15} />{showFilters ? 'Recolher filtros' : 'Abrir filtros'}</button><span className="text-xs text-slate-500">{Object.values(filters).some(Boolean) ? 'Recorte ativo:' : 'Toda a base · sem filtros aplicados'}</span>{Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <span key={key} className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800">{({ estado: 'UF', municipio: 'Localidade', bairro: 'Bairro', unidade: 'Unidade', bimestre: 'Bimestre', forma_predominante: 'Forma', tem_menor_15: 'Menores de 15', tem_grau_2: 'Grau 2', classificacao: 'Classificação', data_inicio: 'De', data_fim: 'Até' } as Record<string, string>)[key]}: {value === 'true' ? 'Sim' : value}</span>)}{Object.values(filters).some(Boolean) && <button className="button-secondary" onClick={() => setFilters(Object.fromEntries(Object.keys(filters).map(key => [key, ''])) as unknown as FiltersType)}><X size={14} />Limpar recorte</button>}</div>
+      <div className="flex flex-wrap items-center gap-2"><button className="button-secondary" aria-expanded={showFilters} aria-controls="dashboard-filters" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal size={15} />{showFilters ? 'Recolher filtros' : 'Abrir filtros'}</button><span className="text-xs text-slate-500">{Object.values(filters).some(Boolean) ? 'Recorte ativo:' : 'Toda a base · sem filtros aplicados'}</span>{Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <span key={key} className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800">{({ estado: 'UF', municipio: 'Localidade', bairro: 'Bairro', unidade: 'Unidade', bimestre: 'Bimestre', forma_predominante: 'Forma', tem_menor_15: 'Menores de 15', tem_grau_2: 'Grau 2', classificacao: 'Classificação', data_inicio: 'De', data_fim: 'Até' } as Record<string, string>)[key]}: {value === 'true' ? 'Sim' : value}</span>)}{Object.values(filters).some(Boolean) && <button className="button-secondary" onClick={() => setFilters({ ...EMPTY_FILTERS })}><X size={14} />Limpar recorte</button>}</div>
       <div id="dashboard-filters" hidden={!showFilters}><Filters
         filters={filters}
         setFilters={setFilters}
@@ -203,3 +200,11 @@ export const Dashboard: React.FC = () => {
     </div>
   );
 };
+
+const FILTER_KEYS = Object.keys(EMPTY_FILTERS) as (keyof FiltersType)[];
+
+function filtersFromParams(params: URLSearchParams): FiltersType {
+  const filters = { ...EMPTY_FILTERS };
+  FILTER_KEYS.forEach(key => { filters[key] = params.get(key) ?? ''; });
+  return filters;
+}
