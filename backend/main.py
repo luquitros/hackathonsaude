@@ -6,6 +6,7 @@ from fastapi.responses import Response
 import io
 import logging
 import os
+import secrets
 from datetime import date
 from typing import Optional, List
 import pandas as pd
@@ -20,6 +21,13 @@ logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 EXAMPLE_FILENAME = 'demonstracao-sintetica.xlsx'
+# Quando definido (ex.: no Render), importar uma planilha exige este código. Ver o painel continua livre.
+UPLOAD_CODE = os.getenv('CODIGO_UPLOAD', '').strip()
+
+
+def _check_upload_code(codigo: Optional[str]) -> None:
+    if UPLOAD_CODE and not secrets.compare_digest((codigo or '').strip().encode(), UPLOAD_CODE.encode()):
+        raise HTTPException(status_code=403, detail='Código de acesso inválido. Peça o código à equipe responsável pelo painel.')
 
 
 @asynccontextmanager
@@ -129,7 +137,7 @@ def load_workbook(contents: bytes, filename: str, demonstracao: bool) -> UploadR
             warnings.append(f'A coluna {indicator} contém contagens maiores que os casos novos. Confira a base antes de interpretar os sinais.')
     unmapped = int(df.loc[df['latitude'].isna() | df['longitude'].isna(), 'casos_novos'].sum())
     if unmapped:
-        warnings.append(f'{unmapped} casos novos sem localização. A referência municipal é parcial; informe latitude e longitude para ampliar a cobertura.')
+        warnings.append(f'{unmapped} casos novos sem localização. Confira o nome do município e a UF (nomes repetidos em mais de um estado exigem a UF) ou informe latitude e longitude.')
     discarded = metadata['total_registros'] - metadata['registros_validos']
     if discarded:
         warnings.append(f'{discarded} registros descartados por localidade ou data inválida.')
@@ -149,7 +157,8 @@ def load_workbook(contents: bytes, filename: str, demonstracao: bool) -> UploadR
 
 
 @app.post("/upload", response_model=UploadResponse)
-async def upload_file(file: UploadFile = File(...), demonstracao: bool = Form(False)):
+async def upload_file(file: UploadFile = File(...), demonstracao: bool = Form(False), codigo: Optional[str] = Form(None)):
+    _check_upload_code(codigo)
     if not (file.filename or '').lower().endswith(('.xls', '.xlsx')):
         raise HTTPException(status_code=400, detail="Formato de arquivo inválido. Apenas Excel é permitido.")
 
@@ -175,7 +184,7 @@ def example_file():
 
 @app.get('/status')
 def dataset_status():
-    return {'has_data': data_store.has_data(), **data_store.get_metadata()}
+    return {'has_data': data_store.has_data(), 'upload_protegido': bool(UPLOAD_CODE), **data_store.get_metadata()}
 
 
 @app.get("/bairros")

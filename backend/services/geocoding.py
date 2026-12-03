@@ -1,6 +1,7 @@
 import json
 import os
 import math
+import re
 import pandas as pd
 from unidecode import unidecode
 
@@ -14,9 +15,13 @@ except FileNotFoundError:
     municipios_db = []
 
 def normalize_string(s: str) -> str:
+    """Normaliza nomes para comparação: sem acentos, caixa, hífens, apóstrofos e espaços extras
+    (ex.: "Olho-d'Água" e "Olho d Agua" ficam iguais)."""
     if not isinstance(s, str):
         return ""
-    return unidecode(s).lower().strip()
+    text = unidecode(s).lower().replace('-', ' ')
+    text = re.sub(r"['`´]", ' ', text)
+    return ' '.join(text.split())
 
 def _index_by_name(municipios: list[dict]) -> dict[str, list[dict]]:
     index: dict[str, list[dict]] = {}

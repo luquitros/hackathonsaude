@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, FileSpreadsheet, Loader2, MapPin, Play, ShieldCheck, UploadCloud, XCircle, BarChart3 } from 'lucide-react';
-import { getExample, uploadExcel } from '../api/client';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, CheckCircle2, FileSpreadsheet, KeyRound, Loader2, MapPin, Play, ShieldCheck, UploadCloud, XCircle, BarChart3 } from 'lucide-react';
+import { getDatasetStatus, getExample, uploadExcel } from '../api/client';
 import { UploadResponse } from '../types';
 
 export const Upload = () => {
@@ -13,17 +13,29 @@ export const Upload = () => {
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const navigate = useNavigate();
+  const [status, setStatus] = useState<{ hasData: boolean; protegido: boolean }>({ hasData: false, protegido: false });
+  const [codigo, setCodigo] = useState(() => sessionStorage.getItem('codigo-upload') ?? '');
+  const needsCode = status.protegido && !codigo.trim();
+
+  useEffect(() => {
+    let active = true;
+    getDatasetStatus()
+      .then(data => { if (active) setStatus({ hasData: data.has_data, protegido: !!data.upload_protegido }); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const processFile = async (file: File, demonstracao: boolean) => {
     if (!/\.xlsx?$/i.test(file.name)) throw new Error('Selecione uma planilha Excel (.xlsx ou .xls).');
     if (file.size > 10 * 1024 * 1024) throw new Error('O arquivo ultrapassa o limite de 10 MB.');
     setFilename(file.name);
-    const response = await uploadExcel(file, demonstracao);
+    const response = await uploadExcel(file, demonstracao, codigo.trim());
+    sessionStorage.setItem('codigo-upload', codigo.trim());
     setResult(response);
   };
 
   const startUpload = async (file?: File) => {
-    if (busy.current) return;
+    if (busy.current || needsCode) return;
     busy.current = true;
     setUploading(true);
     setError(null);
@@ -64,11 +76,17 @@ export const Upload = () => {
             <span className="rounded-xl bg-teal-50 p-3 text-teal-700"><FileSpreadsheet size={24} /></span>
             <div><h2 id="upload-title" className="section-title">Comece pelos seus dados</h2><p className="mt-1 text-sm text-slate-500">Importe uma planilha de notificações.</p></div>
           </div>
+          {status.protegido && !result && !uploading && <label className="mb-4 block text-xs font-medium text-slate-600">
+            <span className="mb-1.5 flex items-center gap-1.5"><KeyRound size={14} className="text-teal-700" /> Código de acesso para importar</span>
+            <input type="password" autoComplete="off" value={codigo} onChange={event => setCodigo(event.target.value)} placeholder="Informe o código da equipe"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-500/20" />
+            <span className="mt-1.5 block text-[11px] font-normal text-slate-400">Importar substitui a base para todos. Para apenas consultar, abra o painel atual.</span>
+          </label>}
           <input type="file" ref={fileInput} className="hidden" accept=".xlsx,.xls" aria-label="Selecionar planilha Excel" onChange={event => event.target.files?.[0] && startUpload(event.target.files[0])} />
           {!result && !uploading && (
-            <button type="button"
-              className={`flex w-full flex-col items-center rounded-2xl border-2 border-dashed px-5 py-10 text-center transition-colors ${isDragging ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-slate-50/70 hover:border-teal-400 hover:bg-teal-50/50'}`}
-              onDragOver={event => { event.preventDefault(); setIsDragging(true); }}
+            <button type="button" disabled={needsCode}
+              className={`flex w-full flex-col items-center rounded-2xl border-2 border-dashed px-5 py-10 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${isDragging ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-slate-50/70 hover:border-teal-400 hover:bg-teal-50/50'}`}
+              onDragOver={event => { event.preventDefault(); if (!needsCode) setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={event => { event.preventDefault(); setIsDragging(false); if (event.dataTransfer.files[0]) void startUpload(event.dataTransfer.files[0]); }}
               onClick={() => fileInput.current?.click()}>
@@ -91,7 +109,8 @@ export const Upload = () => {
           </div>}
           {!result && <div className="mt-6 border-t border-slate-100 pt-5">
             <p className="mb-3 text-center text-xs text-slate-500">Quer conhecer o painel primeiro?</p>
-            <button className="button-secondary w-full py-3" disabled={uploading} onClick={() => startUpload()}><Play size={15} /> Explorar demonstração</button>
+            {status.hasData && <Link to="/dashboard" className="button-primary mb-2 w-full">Abrir o painel atual <ArrowRight size={16} /></Link>}
+            <button className="button-secondary w-full py-3" disabled={uploading || needsCode} onClick={() => startUpload()}><Play size={15} /> {status.hasData ? 'Recarregar demonstração' : 'Explorar demonstração'}</button>
             <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-400">Dados sintéticos. A importação substitui a base em memória.</p>
           </div>}
           <p className="mt-5 text-xs leading-relaxed text-slate-500"><ShieldCheck size={13} className="mr-1 inline" /> Use dados agregados, sem nomes ou identificadores de pacientes.</p>
