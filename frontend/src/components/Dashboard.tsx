@@ -38,6 +38,17 @@ export const Dashboard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [dataset, setDataset] = useState<Awaited<ReturnType<typeof getDatasetStatus>> | null>(null);
+  // Os blocos entram em sequência só na primeira exibição; ao trocar filtros, nada se move.
+  const [revealed, setRevealed] = useState(false);
+  const showContent = !loading && !error;
+  useEffect(() => {
+    if (!showContent || revealed) return;
+    const timer = window.setTimeout(() => setRevealed(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [showContent, revealed]);
+  const reveal = (step: number, className = 'reveal') => revealed ? {} : {
+    className, style: { '--reveal-step': step } as React.CSSProperties,
+  };
 
   // Load all cases once (unfiltered) for filter dropdown options
   const [allCasos, setAllCasos] = useState<CasoHanseniase[]>([]);
@@ -159,7 +170,7 @@ export const Dashboard: React.FC = () => {
       {error && <div role="alert" className="panel flex flex-wrap items-center gap-3 p-5 text-sm text-slate-600"><AlertCircle className="text-amber-600" size={20} /><span className="flex-1">{error}</span><button className="button-secondary" onClick={() => setRetry(value => value + 1)}>Tentar novamente</button><Link to="/" className="button-primary">Importar dados</Link></div>}
 
       {/* Epidemic alert banners — above summary cards for visibility */}
-      {!loading && !error && <EpidemicAlertBanner alertas={alertas} />}
+      {showContent && <div {...reveal(0)}><EpidemicAlertBanner alertas={alertas} /></div>}
 
       {!error && <SummaryCards data={resumo} loading={loading} />}
 
@@ -171,22 +182,22 @@ export const Dashboard: React.FC = () => {
         <>
           {/* Map full width */}
           {resumo?.casos_novos === 0 && <div role="status" className="panel p-5 text-sm text-slate-500">Nenhum caso novo neste recorte. Ajuste ou limpe os filtros para explorar a base.</div>}
-          <UnitPriorities cases={filteredCases} onSelect={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
-          {resumo && <TerritoryOverview cases={filteredCases} points={mapaData} summary={resumo} onSelect={(municipio, estado) => { setFilters(previous => ({ ...previous, municipio, estado, bairro: '', unidade: '' })); }} />}
-          <HeatMap data={mapaData} totalCasos={resumo?.casos_novos ?? 0} />
+          <div {...reveal(1)}><UnitPriorities cases={filteredCases} onSelect={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} /></div>
+          {resumo && <div {...reveal(2)}><TerritoryOverview cases={filteredCases} points={mapaData} summary={resumo} onSelect={(municipio, estado) => { setFilters(previous => ({ ...previous, municipio, estado, bairro: '', unidade: '' })); }} /></div>}
+          <div {...reveal(3, 'reveal-fade')}><HeatMap data={mapaData} totalCasos={resumo?.casos_novos ?? 0} /></div>
 
           {/* Charts row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div {...reveal(4)}><div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2">
               <TimeSeriesChart data={resumo?.evolucao_mensal || []} />
             </div>
             <div>
               <ClassificationPie data={resumo?.distribuicao_classificacao || {}} />
             </div>
-          </div>
+          </div></div>
 
           {/* Bottom: Top Municipios */}
-          <BarChartByState data={resumo?.top_municipios || []} />
+          <div {...reveal(5)}><BarChartByState data={resumo?.top_municipios || []} /></div>
         </>
       )}
     </div>

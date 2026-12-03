@@ -29,7 +29,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
           <span className="hidden items-center gap-2 text-xs text-teal-100 lg:flex"><HeartPulse size={16} /> Tecnologia a serviço do cuidado</span>
         </div>
       </header>
-      <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 sm:px-8 sm:py-9">{children}</main>
+      <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 sm:px-8 sm:py-9"><div key={pathname} className="page-enter">{children}</div></main>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-xs text-slate-500 sm:px-8">
           <p>Vigia Saúde · Apoio à análise territorial</p>
