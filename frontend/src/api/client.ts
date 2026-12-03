@@ -3,7 +3,8 @@ import { CasoHanseniase, Filters, MapaPoint, ResumoAnalytics, UploadResponse, Al
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
-  timeout: 30000,
+  // O backend no Render pode levar perto de 1 minuto para "acordar" após um período sem acesso.
+  timeout: 90000,
 });
 
 api.interceptors.response.use(
@@ -12,7 +13,9 @@ api.interceptors.response.use(
     const detail = error.response?.data?.detail;
     const message = typeof detail === 'string' ? detail
       : Array.isArray(detail) ? detail.map((item: { msg: string }) => item.msg).join('; ')
-      : 'Não foi possível conectar ao servidor. Verifique se o backend está em execução e tente novamente.';
+      : error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+        ? 'O servidor está demorando para responder; ele pode estar iniciando após um período sem uso. Aguarde alguns segundos e tente novamente.'
+        : 'Não foi possível conectar ao servidor. Verifique se o backend está em execução e tente novamente.';
     return Promise.reject(new Error(message));
   }
 );

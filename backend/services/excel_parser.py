@@ -91,7 +91,11 @@ def bimestre_order(value):
     return (parsed.month - 1) // 2 + 1 if pd.notna(parsed) else 0
 
 def read_data_sheet(contents: bytes) -> tuple[pd.DataFrame, str]:
-    with pd.ExcelFile(io.BytesIO(contents)) as workbook:
+    try:
+        workbook = pd.ExcelFile(io.BytesIO(contents))
+    except Exception as error:
+        raise ValueError('Não foi possível abrir o arquivo. Envie uma planilha Excel válida (.xlsx ou .xls).') from error
+    with workbook:
         candidates = []
         for sheet_name in workbook.sheet_names:
             header = workbook.parse(sheet_name, nrows=0)
